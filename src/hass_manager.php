@@ -1,8 +1,7 @@
 <?php
 require_once 'include.php';
-checkDiscordRole('hassAdmin'); // Only superAdmins can manage actions
-require(__DIR__ . '/wordpress/wp-load.php');
-get_header();
+require_once 'hass_functions.php';
+checkRoles('awoawo_hassAdmin'); // Only superAdmins can manage actions
 
 // --- Handle creating reusable items ---
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_item'])) {
@@ -16,15 +15,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_item'])) {
 
     $db->query("INSERT INTO hass_items (name,type,options) VALUES (?,?,?)", $name, $type, $options);
     echo "<p>Item '$name' created successfully!</p>";
-
-echo "<p>Action saved. Redirecting in 2 seconds...</p>";
-echo '<script>
-    setTimeout(function() {
-        window.location.href = "hass_manager.php";
-    }, 2000);
-</script>';
-get_footer();
-die();
+    echo "<p>Action saved. Redirecting in 2 seconds...</p>";
+    echo '<script>setTimeout(()=>{window.location.href="hass_manager.php";},2000);</script>';
+    die();
 }
 
 // --- Handle creating or editing actions ---
@@ -62,15 +55,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['create_action']) || 
             );
         }
     }
-echo "<p>Action saved. Redirecting in 2 seconds...</p>";
-echo '<script>
-    setTimeout(function() {
-        window.location.href = "hass_manager.php";
-    }, 2000);
-</script>';
-get_footer();
-die();
 
+    echo "<p>Action saved. Redirecting in 2 seconds...</p>";
+    echo '<script>setTimeout(()=>{window.location.href="hass_manager.php";},2000);</script>';
+    die();
 }
 
 // --- Handle deleting actions ---
@@ -79,20 +67,14 @@ if (isset($_GET['delete_action'])) {
     $db->query("DELETE FROM hass_actions WHERE id=?", $action_id);
     $db->query("DELETE FROM hass_action_fields WHERE action_id=?", $action_id);
     echo "<p>Action deleted successfully!</p>";
-
-echo "<p>Action saved. Redirecting in 2 seconds...</p>";
-echo '<script>
-    setTimeout(function() {
-        window.location.href = "hass_manager.php";
-    }, 2000);
-</script>';
-get_footer();
-die();
+    echo "<p>Redirecting in 2 seconds...</p>";
+    echo '<script>setTimeout(()=>{window.location.href="hass_manager.php";},2000);</script>';
+    die();
 }
 
 // --- Fetch items and roles for dropdowns ---
 $items = $db->fetchAll($db->query("SELECT * FROM hass_items ORDER BY name"));
-$roles = $db->fetchAll($db->query("SELECT id,name,role_id FROM roles"));
+$roles = $db->fetchAll($db->query("SELECT id,name FROM roles"));
 
 // --- Fetch existing actions for table ---
 $actions = $db->fetchAll($db->query("SELECT * FROM hass_actions ORDER BY id DESC"));
@@ -121,9 +103,9 @@ function get_param_name($item_id, $fields) {
     return '';
 }
 ?>
+
 <h2><?= $edit_action ? 'Edit Action' : 'Create HA Action' ?></h2>
 
-<!-- Help Box -->
 <div style="border:1px solid #ccc; padding:10px; margin-bottom:15px; background:#f9f9f9;">
     <strong>Help:</strong>
     <ul>
@@ -144,15 +126,14 @@ function get_param_name($item_id, $fields) {
     <label>HA Domain:</label> <input name="ha_domain" required value="<?= $edit_action['ha_domain'] ?? '' ?>"/><br>
     <label>HA Service:</label> <input name="ha_service" required value="<?= $edit_action['ha_service'] ?? '' ?>"/><br>
     
-    <label>Required Discord Role (optional):</label>
+    <label>Required Role</label>
     <select name="required_role">
-        <option value="">-- None --</option>
+        <option value="0" <?= isset($edit_action['required_role']) && $edit_action['required_role']==0?'selected':'' ?>>Everyone</option>
         <?php foreach ($roles as $r): ?>
-            <option value="<?=htmlspecialchars($r['role_id'])?>" <?= isset($edit_action['required_role']) && $edit_action['required_role']==$r['role_id']?'selected':'' ?>><?=htmlspecialchars($r['name'])?></option>
+            <option value="<?=htmlspecialchars($r['id'])?>" <?= isset($edit_action['required_role']) && $edit_action['required_role']==$r['id']?'selected':'' ?>><?=htmlspecialchars($r['name'])?></option>
         <?php endforeach; ?>
     </select>
     <br>
-
     <label>Description (optional)</label><br>
     <textarea name="description" rows="2" cols="50"><?= $edit_action['description'] ?? '' ?></textarea><br>
 
@@ -162,14 +143,14 @@ function get_param_name($item_id, $fields) {
 
     <h3>Bind Items as Parameters</h3>
     <table>
-    <tr><th>Use</th><th>Item</th><th>Parameter Name for HA</th></tr>
-    <?php foreach ($items as $i): ?>
-    <tr>
-        <td><input type="checkbox" name="items[<?=$i['id']?>][use]" value="1" <?= $edit_action && is_item_used($i['id'], $edit_fields) ? 'checked' : '' ?>/></td>
-        <td><?=htmlspecialchars($i['name'])?> (<?=$i['type']?>)</td>
-        <td><input type="text" name="items[<?=$i['id']?>][param]" placeholder="Parameter name" value="<?= $edit_action ? get_param_name($i['id'], $edit_fields) : '' ?>"/></td>
-    </tr>
-    <?php endforeach; ?>
+        <tr><th>Use</th><th>Item</th><th>Parameter Name for HA</th></tr>
+        <?php foreach ($items as $i): ?>
+        <tr>
+            <td><input type="checkbox" name="items[<?=$i['id']?>][use]" value="1" <?= $edit_action && is_item_used($i['id'], $edit_fields) ? 'checked' : '' ?>/></td>
+            <td><?=htmlspecialchars($i['name'])?> (<?=$i['type']?>)</td>
+            <td><input type="text" name="items[<?=$i['id']?>][param]" placeholder="Parameter name" value="<?= $edit_action ? get_param_name($i['id'], $edit_fields) : '' ?>"/></td>
+        </tr>
+        <?php endforeach; ?>
     </table>
     <button type="submit"><?= $edit_action ? 'Update Action' : 'Create Action' ?></button>
 </form>
@@ -186,18 +167,18 @@ function get_param_name($item_id, $fields) {
     <td><?=htmlspecialchars($a['description'])?></td>
     <td><?=htmlspecialchars($a['ha_domain'])?></td>
     <td><?=htmlspecialchars($a['ha_service'])?></td>
-<td>
-<?php
-$role_name = '';
-foreach ($roles as $r) {
-    if ($r['role_id'] == $a['required_role']) {
-        $role_name = $r['name'];
-        break;
-    }
-}
-echo htmlspecialchars($role_name ?: '—');
-?>
-</td>
+    <td>
+        <?php
+        $role_name = '';
+        foreach ($roles as $r) {
+            if ($r['id'] == $a['required_role']) {
+                $role_name = $r['name'];
+                break;
+            }
+        }
+        echo htmlspecialchars($role_name ?: '—');
+        ?>
+    </td>
     <td><?=htmlspecialchars($a['static_attributes'])?></td>
     <td>
         <a href="?edit_action=<?=$a['id']?>">Edit</a> |
@@ -206,6 +187,7 @@ echo htmlspecialchars($role_name ?: '—');
 </tr>
 <?php endforeach; ?>
 </table>
+
 
 <h2>Create / Edit Reusable Item</h2>
 <form method="POST">
@@ -225,8 +207,75 @@ echo htmlspecialchars($role_name ?: '—');
 
 <hr>
 
-
 <?php
-get_footer();
+// ---------------- HASS REQUESTS ----------------
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_request'])) {
+    $name = trim($_POST['request_name']);
+    $entity_id = trim($_POST['entity_id']);
+    $attribute = trim($_POST['attribute']) ?: null;
+    $description = trim($_POST['description']) ?: null;
+
+    $db->query("INSERT INTO hass_requests (name, entity_id, attribute, description) VALUES (?,?,?,?)",
+        $name, $entity_id, $attribute, $description
+    );
+    echo "<p>Request '$name' created successfully. Redirecting...</p>";
+    echo '<script>setTimeout(()=>{window.location.href="hass_manager.php";},2000);</script>';
+    die();
+}
+
+if (isset($_GET['delete_request'])) {
+    $request_id = (int)$_GET['delete_request'];
+    $db->query("DELETE FROM hass_requests WHERE id=?", $request_id);
+    echo "<p>Request deleted. Redirecting...</p>";
+    echo '<script>setTimeout(()=>{window.location.href="hass_manager.php";},2000);</script>';
+    die();
+}
+
+// Fetch existing requests
+$requests = $db->fetchAll($db->query("SELECT * FROM hass_requests ORDER BY id DESC"));
 ?>
+
+<h2>Create HASS Request</h2>
+<form method="POST">
+    <input type="hidden" name="create_request" value="1"/>
+    <label>Name:</label> <input name="request_name" required/><br>
+    <label>HA Entity ID:</label> <input name="entity_id" required/><br>
+    <label>Attribute (optional):</label> <input name="attribute"/><br>
+    <label>Description:</label><br>
+    <textarea name="description" rows="2" cols="50"></textarea><br>
+    <button type="submit">Create Request</button>
+</form>
+
+<hr>
+
+<h2>Existing Requests</h2>
+<table border="1" cellpadding="5">
+<tr><th>ID</th><th>Name</th><th>Entity / Attribute</th><th>Description</th><th>Actions</th><th>Test</th></tr>
+<?php foreach ($requests as $r): ?>
+<tr>
+    <td><?= $r['id'] ?></td>
+    <td><?= htmlspecialchars($r['name']) ?></td>
+    <td><?= htmlspecialchars($r['entity_id']) ?><?= $r['attribute'] ? ' / '.$r['attribute'] : '' ?></td>
+    <td><?= htmlspecialchars($r['description']) ?></td>
+    <td>
+        <a href="?delete_request=<?= $r['id'] ?>" onclick="return confirm('Delete request?')">Delete</a>
+    </td>
+    <td>
+        <?php
+        // Test button: fetch HA state
+        $state = ha_get_state($r['entity_id']);
+        if ($state['http_code']==200) {
+            $val = $r['attribute'] ? ($state['body']['attributes'][$r['attribute']] ?? '—') : $state['body']['state'];
+            echo htmlspecialchars($val);
+        } else {
+            echo "Error";
+        }
+        ?>
+    </td>
+</tr>
+<?php endforeach; ?>
+</table>
+
+
+
 

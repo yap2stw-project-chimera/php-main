@@ -7,19 +7,8 @@
 
 require_once __DIR__ . '/include.php';
 
-// --- 1. Authentication check ---
-$discord_id = $_SESSION['discord_id'] ?? null;
-if (!$discord_id) {
-    if (basename($_SERVER['PHP_SELF']) !== 'login.php') {
-        header("Location: ./login.php?url=./manage_quota.php");
-        exit;
-    } else {
-        die("Not logged in. Please authenticate via Discord.");
-    }
-}
-
 // --- 2. Role check (admin only) ---
-checkDiscordRole('superAdmin');
+checkRoles('awoawo_admin');
 
 global $db;
 
@@ -108,6 +97,7 @@ if (isset($_POST['ldap_sync'])) {
 <h1>Manage Group Quotas</h1>
 
 <h2>Existing Quotas</h2>
+<p>Users get the Quoata that is the highest quota of all groups its member ff</p>
 <table>
     <tr>
         <th>Group Name</th>

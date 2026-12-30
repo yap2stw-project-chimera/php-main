@@ -1,23 +1,22 @@
 <?php
 require_once 'include.php';
 require_once 'hass_functions.php';
-checkDiscordRole('member'); // Just ensure logged in
-require(__DIR__ . '/wordpress/wp-load.php');
-get_header();
 
-// --- Get user roles from session ---
-$user_roles_ids = $_SESSION['user']['roles_ids'] ?? [];
+// Ensure logged in and session populated
+if (!isset($_SESSION['user_uid'])) {
+    die("Not logged in");
+}
+$uid = $_SESSION['user_uid'];
 
-// --- Fetch all actions accessible by user's roles ---
-$actions = $db->fetchAll($db->query("
-    SELECT a.*, r.name AS role_name
-    FROM hass_actions a
-    LEFT JOIN roles r ON a.required_role = r.role_id
-    WHERE a.required_role IS NULL OR a.required_role IN (" . implode(',', $user_roles_ids) . ")
-    ORDER BY a.required_role, a.name
-"));
+// Populate roles_ids if missing
+if (!isset($_SESSION['user']['roles_ids'])) {
+    set_user_session_by_uid($uid);
+}
 
-// --- Group actions by role (or "No role") ---
+// Fetch all actions accessible by this uid
+$actions = get_hass_actions_by_uid($uid);
+
+// Group actions by role (or "No Role")
 $groups = [];
 foreach ($actions as $a) {
     $group_name = $a['role_name'] ?: 'No Role / Public';
@@ -37,7 +36,3 @@ foreach ($actions as $a) {
         </div>
     <?php endforeach; ?>
 <?php endforeach; ?>
-
-<?php
-get_footer();
-?>

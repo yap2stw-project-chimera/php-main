@@ -1,92 +1,97 @@
 <?php
-include("./include.php");
-
-if(get('action') == 'logout') {
-  session_destroy();
-  del_cookieSession();
-}
-
-ini_set('max_execution_time', 300); //300 seconds = 5 minutes. In case if your CURL is slow and is loading too much (Can be IPv6 problem)
+include("./include.php");  // starts session and sets $db
+require_once("./functions.php");
 
 error_reporting(E_ALL);
+ini_set('max_execution_time', 300);
 
-if ($afterlogin = @$_GET['url']) {
-     $_SESSION['afterlogin'] = $afterlogin;
-}
-// Start the login process by sending the user to Discord's authorization page
-if(get('action') == 'login') {
+define('OIDC_PROXY_URL', 'https://auth.awoawo.org/auth/openid');
+define('CLIENT_ID', 'ch_sys');
+define('REDIRECT_URI', 'https://www.awoawo.org/ch_sys/login.php');
 
-  $params = array(
-    'client_id' => OAUTH2_CLIENT_ID,
-    'redirect_uri' => $login_url,
-    'response_type' => 'code',
-    'scope' => 'identify email'
-  );
-
-  // Redirect the user to Discord's authorization page
-  header('Location: https://discord.com/api/oauth2/authorize' . '?' . http_build_query($params));
-  die();
-}
-
-// When Discord redirects the user back here, there will be a "code" and "state" parameter in the query string
-if(get('code')) {
-
-  // Exchange the auth code for a token
-  $token = apiRequest($tokenURL, array(
-    "grant_type" => "authorization_code",
-    'client_id' => OAUTH2_CLIENT_ID,
-    'client_secret' => OAUTH2_CLIENT_SECRET,
-    'redirect_uri' => 'https://www.yetanotherprojecttosavetheworld.org/login.php',
-    'code' => get('code')
-  ));
-  $logout_token = $token->access_token;
-  $_SESSION['access_token'] = $token->access_token;
-
-  header('Location: ' . $_SERVER['PHP_SELF']);
-}
-
-if(session('access_token')) {
-  $discorduser = apiRequest($apiURLBase);
-
-  if (get_username($discorduser->id) == null) {
-$_SESSION['discord_id'] = $discorduser->id;
-$_SESSION['email'] = $discorduser->email;
-    header('Location: ./signup.php');
+// Handle logout
+if (get('action') === 'logout') {
+    logout_user();
+    header("Location: login.php");
     die();
-  }
-  
-  $aUser = set_cookieSession($discorduser->id);
-  $aRoles = get_roles($discorduser->id);
- if (!$aRoles) {
-     discordInvite();
-     $bSabePage = true;
-   die();
-  }
-/* } else {
-   if (!@$aRoles['member']) {
-     #make person member
-     add_roles($discorduser->id,'member');
-     echo "you are now member welcome";   
-     $bSabePage = true;
-   }
- */
-
-#loged in
-  if($url = @$_SESSION['afterlogin']) {
-     unset($_SESSION['afterlogin']);
-     header("Location: $url");
-     die();
-   }
-   header("Location: ./wordpress");
-   die();
-
-} else {
-  echo '<h3>Not logged in</h3>';
-  echo '<p><a href="?action=login">Log In</a></p>';
-  echo '<p>your email is (currently) required to create a wordpress user account</p>';
-  die();
 }
 
+// Preserve after-login redirect
+if ($afterlogin = get('url')) {
+    $_SESSION['afterlogin'] = $afterlogin;
+}
+
+// Start login via OIDC
+if (get('action') === 'login') {
+    $state = bin2hex(random_bytes(16));
+    $_SESSION['oidc_state'] = $state;
+
+    $params = [
+        'client_id' => CLIENT_ID,
+        'redirect_uri' => REDIRECT_URI,
+        'response_type' => 'code',
+        'scope' => 'identify email',
+        'state' => $state
+    ];
+
+    header('Location: ' . OIDC_PROXY_URL . '/authorize?' . http_build_query($params));
+    die();
+}
+
+// Handle OIDC callback
+if (get('code') && get('state')) {
+    $code = get('code');
+    $returned_state = get('state');
+
+    if (!isset($_SESSION['oidc_state']) || $returned_state !== $_SESSION['oidc_state']) {
+        die("Invalid state. Possible CSRF attack.");
+    }
+    unset($_SESSION['oidc_state']);
+
+    $ch = curl_init();
+    curl_setopt($ch, CURLOPT_URL, OIDC_PROXY_URL . '/token');
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_POST, true);
+    curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query([
+        'grant_type' => 'authorization_code',
+        'code' => $code,
+        'client_id' => CLIENT_ID,
+        'redirect_uri' => REDIRECT_URI
+    ]));
+
+    $response = curl_exec($ch);
+    curl_close($ch);
+
+    $tokenData = json_decode($response, true);
+    if (!isset($tokenData['id_token'])) {
+        die("Error: Failed to get ID token from OIDC proxy.");
+    }
+
+    // Decode ID token
+    $jwt_parts = explode('.', $tokenData['id_token']);
+    if (count($jwt_parts) !== 3) die("Invalid ID token format.");
+    $payload = json_decode(base64_decode(strtr($jwt_parts[1], '-_', '+/')), true);
+    if (!$payload) die("Failed to decode ID token payload.");
 
 
-?>
+print_r($payload);
+    // Use username (sub) to login via DB
+    if (!login_by_username($payload['sub'])) {
+        die("User not found in DB.");
+    }
+
+    // Redirect after login
+    if ($url = $_SESSION['afterlogin'] ?? null) {
+        unset($_SESSION['afterlogin']);
+        header("Location: $url");
+        die();
+    }
+
+    header("Location: ../");
+    die();
+}
+
+// Not logged in
+echo '<h3>Not logged in</h3>';
+echo '<p><a href="?action=login">Log In</a></p>';
+die();

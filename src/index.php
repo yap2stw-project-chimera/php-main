@@ -1,80 +1,105 @@
 <?php
-// EXAMPLE INDEX.php
-require(__DIR__ . '/wordpress/wp-load.php');
-get_header();
-?>
-<!DOCTYPE html>
+require_once __DIR__ . '/include.php';
+
+// Set page title and start HTML
+echo '<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <title>Yet Another Project to Save the World</title>
-  
-  <!-- Open Graph tags -->
-  <meta property="og:title" content="Yet Another Project to Save the World" />
-  <meta property="og:description" content="We Act so others can see when they dont listen" />
-  <meta property="og:image" content="https://www.yetanotherprojecttosavetheworld.org/images/quote.png" />
-  <meta property="og:url" content="https://www.yetanotherprojecttosavetheworld.org/" />
-  <meta property="og:type" content="website" />
-
-  <!-- Twitter Card -->
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Yet Another Project to Save the World" />
-  <meta name="twitter:description" content="We Act so others can see when they dont listen"" />
-  <meta name="twitter:image" content="https://www.yetanotherprojecttosavetheworld.org/images/quote.png" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Menu - Yet Another Project To Save The World</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 1200px; margin: 0 auto; padding: 20px; background-color: #f5f5f5; }
+        .header { background: var(--ast-global-color-0, #046bd2); color: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; }
+        .user-info { background: white; padding: 15px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+        .menu-item { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); border-left: 4px solid var(--ast-global-color-0, #046bd2); transition: transform 0.2s, box-shadow 0.2s; }
+        .menu-item:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.15); }
+        .menu-item h3 { margin-top: 0; color: var(--ast-global-color-2, #1e293b); }
+        .menu-item a { display: inline-block; background: var(--ast-global-color-0, #046bd2); color: white; padding: 10px 15px; text-decoration: none; border-radius: 4px; margin-top: 10px; transition: background-color 0.2s; }
+        .menu-item a:hover { background: var(--ast-global-color-1, #045cb4); }
+        .role-badge { display: inline-block; background: #e2e8f0; color: #475569; padding: 4px 8px; border-radius: 12px; font-size: 12px; margin: 2px; }
+    </style>
 </head>
-<?php
-/** FEATURED: Post/Page ID 287 */
-$featured = get_post(287);
-if ($featured instanceof WP_Post) {
-    echo '<section style="max-width:1100px;margin:0 auto 32px auto;">';
-        echo '<h1 style="margin:0 0 12px 0;">' . esc_html(get_the_title($featured)) . '</h1>';
-        echo apply_filters('the_content', $featured->post_content);
-    echo '</section>';
-} else {
-    echo '<p style="color:#a00;">Post 287 not found.</p>';
+<body>';
+
+echo '<div class="header">';
+echo '<h1>System Control Panel</h1>';
+echo '<p>Welcome to the Yet Another Project To Save The World system menu</p>';
+echo '</div>';
+
+// Display user info
+if (!empty($_SESSION['user_uid'])) {
+    echo '<div class="user-info">';
+    echo '<h3>Logged in as: ' . htmlspecialchars($_SESSION['user_uid']) . '</h3>';
+    echo '<div><strong>Your roles:</strong> ';
+    if (!empty($_SESSION['user']['roles'])) {
+        foreach ($_SESSION['user']['roles'] as $role) {
+            echo '<span class="role-badge">' . htmlspecialchars($role) . '</span>';
+        }
+    } else {
+        echo '<em>No roles assigned</em>';
+    }
+    echo '</div></div>';
 }
 
-/** GRID: Last 5 blog posts (excluding 287 to avoid duplicate if it’s a post) */
-$query = new WP_Query([
-    'post_type'      => 'post',
-    'posts_per_page' => 4,
-    'post__not_in'   => [287],
-    'no_found_rows'  => true,
-]);
+// Define files with descriptions and required roles
+$files = [
+    'login.php' => ['roles' => [], 'desc' => 'Login page'],
+    'logout.php' => ['roles' => [], 'desc' => 'Logout from system'],
+    'deleteAccount.php' => ['roles' => [], 'desc' => 'Delete your account'],
+    'heppy_chat.php' => ['roles' => ['aurum_connected'], 'desc' => 'Heppy AI agent webclient'],
+    'discord_bind.php' => ['roles' => ['aurum_connected'], 'desc' => 'Bind your Discord account'],
+    'get_password.php' => ['roles' => ['aurum_connected'], 'desc' => 'Get a new random password'],
+    'hass_actions.php' => ['roles' => ['aurum_connected'], 'desc' => 'Home Assistant actions'],
+    'hass_publish_members.php' => ['roles' => ['aurum_connected'], 'desc' => 'Publish Home assistant items'],
+    'hass_manager.php' => ['roles' => ['awoawo_hassAdmin'], 'desc' => 'Manage Home Assistant actions'],
+    'hass_publish_manager.php' => ['roles' => ['hassAdmin'], 'desc' => 'Publish configurations'],
+    'ssh_manager.php' => ['roles' => ['aurum_connected'], 'desc' => 'SSH Connection Manager'],
+    'irc_manager.php' => ['roles' => ['awoawo_admin'], 'desc' => 'IRC management panel'],
+    'admin_ai_library.php' => ['roles' => ['awoawo_hassAdmin'], 'desc' => 'AI library for admin tasks'],
+    'agent_manager.php' => ['roles' => ['awoawo_admin'], 'desc' => 'Manage agents and workflows'],
+];
 
-if ($query->have_posts()) {
-    echo '<div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:20px;">';
-    while ($query->have_posts()) {
-        $query->the_post();
-        $plink = esc_url(get_permalink());
-        echo '<a href="' . $plink . '" style="text-decoration:none; color:inherit;">';
-            echo '<div style="border:1px solid #e5e7eb; padding:14px; box-shadow:0 2px 6px rgba(0,0,0,0.06); border-radius:12px; height:100%;">';
-                if (has_post_thumbnail()) {
-                    the_post_thumbnail('medium', ['style' => 'width:100%;height:auto;border-radius:8px;margin-bottom:10px;']);
-                }
-                echo '<h3 style="margin:0 0 8px 0;">' . esc_html(get_the_title()) . '</h3>';
-                echo '<p style="margin:0;">' . esc_html(wp_trim_words(wp_strip_all_tags(get_the_content()), 20, '…')) . '</p>';
-            echo '</div>';
-        echo '</a>';
+// Render accessible menu items
+echo '<div class="menu-grid">';
+foreach ($files as $file => $info) {
+    $requiredRoles = $info['roles'];
+    $description = $info['desc'] ?? 'System function';
+    
+    $hasAccess = empty($requiredRoles); // public access
+    if (!empty($requiredRoles) && !empty($_SESSION['user']['roles'])) {
+        foreach ($requiredRoles as $role) {
+            if (in_array($role, $_SESSION['user']['roles'], true)) {
+                $hasAccess = true;
+                break;
+            }
+        }
+    }
+
+    if (!$hasAccess) continue; // skip files user can't access
+
+    echo '<div class="menu-item">';
+    echo '<h3>' . htmlspecialchars($file) . '</h3>';
+    echo '<p>' . htmlspecialchars($description) . '</p>';
+    echo '<div><strong>Required roles:</strong> ';
+    if (empty($requiredRoles)) {
+        echo '<span class="role-badge">Public</span>';
+    } else {
+        foreach ($requiredRoles as $role) {
+            echo '<span class="role-badge">' . htmlspecialchars($role) . '</span>';
+        }
     }
     echo '</div>';
-    wp_reset_postdata();
-} else {
-    echo '<p>No recent posts found.</p>';
+    echo '<a href="' . htmlspecialchars($file) . '">Access</a>';
+    echo '</div>';
 }
+echo '</div>';
 
-?>
-<div style="text-align:center; margin-top:2em;">
-    <h2 style="margin-bottom:1em; font-size:1.8em; font-weight:bold; color:#333;">
-        Quote of the Day
-    </h2>
+// Footer
+echo '<div style="margin-top: 40px; padding: 20px; text-align: center; color: #64748b;">';
+echo '<p>Yet Another Project To Save The World - System Control Panel</p>';
+echo '</div>';
 
-    <div style="font-style:italic; margin-bottom:1em;">
-        <?php echo nl2br(file_get_contents("/home/yap2stw/llm/quote.txt")); ?>
-    </div>
-
-    <img src="/images/quote.png" alt="Quote" style="max-width:90%; height:auto;" />
-</div>
-<?php
-get_footer();
+echo '</body></html>';
 ?>

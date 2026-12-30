@@ -1,6 +1,6 @@
 <?php
 require_once 'include.php';
-require(__DIR__ . '/wordpress/wp-load.php');
+require(__DIR__ . './../wp-load.php');
 
 // --- Destroy PHP session ---
 session_start();
